@@ -23,6 +23,13 @@ def test_list_funds():
     assert set(funds[0]) == {"isin", "name", "start_date", "end_date"}
 
 
+def test_large_responses_are_gzipped():
+    response = client.get("/api/funds", headers={"Accept-Encoding": "gzip"})
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"
+    assert len(response.json()) > 0  # httpx descomprime
+
+
 def test_search_funds():
     response = client.get("/api/funds/search", params={"q": "Fidelity"})
     assert response.status_code == 200

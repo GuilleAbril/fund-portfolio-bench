@@ -47,5 +47,10 @@ class Settings(BaseSettings):
     # --- API ---
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Carpeta con el frontend compilado (`npm run build` -> frontend/dist). Si se
+    # indica, el backend lo sirve en `/` (una sola URL; así va en el contenedor de
+    # Cloud Run). Vacío => solo API (en desarrollo el frontend lo sirve Vite).
+    frontend_dist: str = ""
+
 
 settings = Settings()

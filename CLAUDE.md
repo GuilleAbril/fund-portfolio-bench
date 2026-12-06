@@ -37,6 +37,12 @@ frontend/src/
   components/           FundCombobox, PeriodSelector, ComparisonChart, pestañas
   utils/timeAxis.ts     Ticks de calendario del eje X (d3-scale `scaleUtc`) y etiquetas en español
   App.tsx               Shell con 3 pestañas
+Dockerfile              Imagen única de Cloud Run: node (npm run build) + python/uv; FastAPI sirve
+                        /api y el frontend en / (FPB_FRONTEND_DIST=/app/static, FPB_SEED_SYNTHETIC=false)
+deploy/deploy.ps1       gcloud run deploy --source (us-east1, min 0, máx 2 instancias, 1 vCPU/1 GiB)
+DEPLOY.md               Guía de despliegue para personas (preparación única, coste, límite de gasto)
+                        Subir los datos al bucket NO es de este repo (decisión del usuario): aquí
+                        solo crear recursos y desplegar; la web solo exige el contrato de datos
 ```
 
 ## Comandos
@@ -93,7 +99,7 @@ y los tests. El catálogo real tiene miles de fondos.
 | Carpeta | Qué hay |
 | ------- | ------- |
 | `backend/data/` | **Muestra de 50 fondos reales** (2026-12-06): los de `featured.py` por prioridad. La usa el backend por defecto. En un clon nuevo no existe y se siembran datos sintéticos |
-| `../fund-portfolio-bench-data/` | **Carga completa** (2026-12-05: 3231 fondos, 8,35 M filas, Delta ~165 MB, SQLite ~1,6 MB), fuera del repo. Se sube **a mano** a GCS, de donde lee la web desplegada |
+| `../fund-portfolio-bench-data/` | **Carga completa** (2026-12-06: 3231 fondos, 8,35 M filas, Delta ~133 MB compactada, SQLite ~1,6 MB), fuera del repo. Se sube **a mano** a GCS, de donde lee la web desplegada |
 
 Para usar la carga completa en local (rutas relativas a `backend/`):
 `FPB_DELTA_TABLE_PATH=../../fund-portfolio-bench-data/funds_total_return`,
@@ -149,15 +155,23 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
   - [x] Repo público en GitHub (2026-12-06, `GuilleAbril/fund-portfolio-bench`). Falta decidir
         licencia. `bypassPermissions` está en `.claude/settings.local.json` (gitignored)
   - [x] SQLite en GCS: descarga al arrancar + refresco por `generation` (`metadata_sync.py`)
-  - [ ] Probar contra un bucket real (Delta + SQLite en `gs://`)
-  - [ ] Dockerfile / despliegue Cloud Run (servir `frontend/dist` o desplegarlo aparte)
+  - [x] Dockerfile + scripts (`deploy/`) + `DEPLOY.md` (2026-12-06). Decisiones del usuario:
+        web **pública** (sin login), región **us-east1** (si tarda, mover a Europa: DEPLOY.md §6),
+        límite ~50 €/mes (presupuesto con avisos + tope de gasto de Cloud Run + máx. 2 instancias).
+        Un solo servicio: FastAPI sirve también `frontend/dist` (`main.mount_frontend`)
+  - [x] Primer despliegue (2026-12-06): https://fund-portfolio-bench-322287796757.us-east1.run.app
+        (revisión 00001, build ~3 min). Lee Delta + SQLite de `gs://fund-portfolio-bench-data` sin
+        errores. Desde España: ~0,17 s base, 1ª comparación ~1-3,7 s (lee del bucket), repetida ~0,2 s
+  - [ ] Posible mejora: cachear la `DeltaTable` (hoy cada `scan_delta` relee el log de GCS)
   - [ ] Manejo de errores en la UI y tests e2e
 
 ## Pendiente del usuario
 
-1. Para GCP/Cloud Run: configurar `FPB_DELTA_TABLE_PATH=gs://<bucket>/<ruta>`
-   y método de autenticación (service account JSON en `.env` o ADC). Subir a mano
-   al bucket la Delta y el SQLite de `../fund-portfolio-bench-data/` (no el
-   `metadata_funds.db.bak-antes-merge` que hay al lado).
+1. GCP (2026-12-06): proyecto `fund-portfolio-bench` (sin organización), APIs activas,
+   bucket `gs://fund-portfolio-bench-data` (us-east1, privado, sin soft delete) y cuenta
+   de servicio `fpb-web` (objectViewer en el bucket) creados. Presupuestos: límite de
+   gasto de Cloud Run 50 €/mes (pausa el servicio) + aviso de 10 €/mes en toda la cuenta
+   de facturación. Artifact Registry `cloud-run-source-deploy` (us-east1, guarda 2 imágenes).
+   Datos subidos y web desplegada el 2026-12-06. Falta decidir licencia del repo.
 2. ~~Confirmar la semántica de `total_return`~~: confirmado, es un índice de
    rentabilidad total (nivel).

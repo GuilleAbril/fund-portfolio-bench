@@ -142,6 +142,7 @@ $env:FPB_GCP_CREDENTIALS_PATH = "C:/ruta/service-account.json"
 | `FPB_RISK_FREE_RATE` | `0.0` | Tipo libre de riesgo (Sharpe) |
 | `FPB_CACHE_TTL_SECONDS` | `900` | Caché en memoria de cotizaciones |
 | `FPB_CORS_ORIGINS` | `["http://localhost:5173"]` | Orígenes permitidos |
+| `FPB_FRONTEND_DIST` | vacío | Carpeta del frontend compilado; si se indica, el backend lo sirve en `/` (en el contenedor: `/app/static`) |
 
 ## 4. Uso de la web
 
@@ -190,7 +191,7 @@ También están en VS Code (panel *Testing*), configurado en `.vscode/settings.j
 ```
 backend/
   app/
-    main.py               App FastAPI (CORS, arranque: descarga del SQLite si es gs://)
+    main.py               App FastAPI (CORS, descarga del SQLite si es gs://, sirve el frontend si FPB_FRONTEND_DIST)
     api/                  Routers: funds, comparison, portfolios
     core/config.py        Settings (FPB_*)
     core/cache.py         Caché TTL en memoria
@@ -207,16 +208,32 @@ frontend/src/
   api/client.ts           Cliente HTTP tipado
   components/             Pestañas, FundCombobox, PeriodSelector, ComparisonChart
   utils/timeAxis.ts       Marcas del eje temporal
+Dockerfile                Imagen de Cloud Run: API + frontend compilado
+deploy/                   Script de despliegue (deploy.ps1) y limpieza de imágenes
 .claude/                  Configuración de Claude Code y slash commands (/backend, /frontend, /test)
 .vscode/settings.json     Intérprete (backend/.venv) y pytest en el panel Testing
 CLAUDE.md                 Contexto técnico del proyecto
+DEPLOY.md                 Despliegue en Google Cloud
 ```
 
-## 7. Estado
+## 7. Despliegue
 
-Fases 1–6 hechas (datos, métricas, API, web, carteras). Pendiente (fase 7):
-despliegue en Cloud Run con los datos en GCS, manejo de errores y tests e2e. La lectura del SQLite desde `gs://` ya
-está implementada; falta probarla contra un bucket real. Detalle en
+En Google Cloud Run, como un único servicio (API + web) que lee los datos de un
+bucket de Cloud Storage. Paso a paso, costes y límite de gasto en
+[DEPLOY.md](DEPLOY.md). Para probar la imagen en local:
+
+```powershell
+docker build -t fund-portfolio-bench .
+docker run --rm -p 8080:8080 -v "${PWD}/backend/data:/data" `
+  -e FPB_DELTA_TABLE_PATH=/data/funds_total_return -e FPB_METADATA_DB_PATH=/data/metadata_funds.db `
+  fund-portfolio-bench        # http://localhost:8080
+```
+
+## 8. Estado
+
+Fases 1–6 hechas (datos, métricas, API, web, carteras). Fase 7 en curso:
+contenedor y scripts de despliegue listos; falta el primer despliegue contra un
+bucket real, el manejo de errores en la UI y tests e2e. Detalle en
 [CLAUDE.md](CLAUDE.md).
 
 [uv]: https://docs.astral.sh/uv/

@@ -1,0 +1,21 @@
+# Solo entra en la imagen lo que copia el Dockerfile; esto evita subir de más
+# al contexto de build (local o Cloud Build).
+.git
+.claude
+.vscode
+.idea
+**/.env
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+backend/data
+backend/tests
+**/node_modules
+frontend/dist
+**/*.tsbuildinfo
+# Salida antigua de `tsc -b`: Vite la cargaría antes que vite.config.ts
+frontend/vite.config.js
+frontend/vite.config.d.ts
+deploy
+*.md
