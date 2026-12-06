@@ -5,6 +5,7 @@ import type {
   Fund,
   Period,
   PortfolioComparisonResponse,
+  PortfolioImportResponse,
   RebalanceFrequency,
 } from "../types";
 
@@ -64,4 +65,36 @@ export async function comparePortfolios(
     params,
   );
   return data;
+}
+
+/** URL de la plantilla .xlsx para importar carteras. */
+export const PORTFOLIO_TEMPLATE_URL = "/api/portfolios/template";
+
+/**
+ * Importa carteras de un .xlsx / .csv (File) o de celdas pegadas (texto con
+ * tabuladores). El cuerpo va tal cual; el backend detecta el formato.
+ */
+export async function importPortfolios(
+  content: File | string,
+): Promise<PortfolioImportResponse> {
+  const contentType =
+    typeof content === "string"
+      ? "text/plain; charset=utf-8"
+      : "application/octet-stream";
+  const { data } = await api.post<PortfolioImportResponse>(
+    "/portfolios/import",
+    content,
+    { headers: { "Content-Type": contentType } },
+  );
+  return data;
+}
+
+/** Mensaje de error del backend (`detail`) o uno genérico. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const detail = (error.response?.data as { detail?: unknown } | undefined)
+      ?.detail;
+    if (typeof detail === "string") return detail;
+  }
+  return fallback;
 }

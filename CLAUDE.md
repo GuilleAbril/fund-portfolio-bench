@@ -30,17 +30,22 @@ backend/app/
   services/comparison.py  Comparación de fondos
   services/portfolio.py   Simulación y comparación de carteras (rebalanceo)
   services/metrics.py   Cálculo de métricas con Polars
+  services/portfolio_import.py  Importar carteras (.xlsx/.csv/pegado, formato de bloques) + plantilla
   schemas/              Modelos Pydantic
 backend/tests/          Tests con datos sintéticos deterministas
 frontend/src/
   api/client.ts         Cliente HTTP tipado
-  components/           FundCombobox, PeriodSelector, ComparisonChart, pestañas
+  components/           FundCombobox, PeriodSelector, ComparisonChart, PortfolioImport, pestañas
   utils/timeAxis.ts     Ticks de calendario del eje X (d3-scale `scaleUtc`) y etiquetas en español
   App.tsx               Shell con 3 pestañas
 Dockerfile              Imagen única de Cloud Run: node (npm run build) + python/uv; FastAPI sirve
                         /api y el frontend en / (FPB_FRONTEND_DIST=/app/static, FPB_SEED_SYNTHETIC=false)
 deploy/deploy.ps1       gcloud run deploy --source (us-east1, min 0, máx 2 instancias, 1 vCPU/1 GiB)
-DEPLOY.md               Guía de despliegue para personas (preparación única, coste, límite de gasto)
+deploy/domain.ps1       Domain mapping de Cloud Run para el dominio propio (DEPLOY.md §7)
+deploy/domain.ps1       Domain mapping de Cloud Run para www.fundportfoliobench.com (idempotente:
+                        comprueba verificación, crea si falta, muestra registros DNS y estado del cert.)
+DEPLOY.md               Guía de despliegue para personas (preparación única, coste, límite de gasto,
+                        §7 dominio propio)
                         Subir los datos al bucket NO es de este repo (decisión del usuario): aquí
                         solo crear recursos y desplegar; la web solo exige el contrato de datos
 ```
@@ -138,6 +143,13 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
   nunca en el código ni en `.claude/`.
 - **Fuente de datos**: tabla Delta en `FPB_DELTA_TABLE_PATH` (local o `gs://`).
   En local se siembra sintéticamente si falta (`FPB_SEED_SYNTHETIC`).
+- **Importar carteras** (`POST /api/portfolios/import`, cuerpo crudo sin multipart; se
+  detecta .xlsx por los bytes `PK`, si no CSV/TSV): formato de bloques, 2 columnas por
+  cartera (nombre arriba; fondo ISIN/nombre | peso %; cabecera "Peso" opcional), máx. 5,
+  1 MB. Siempre devuelve 5 carteras + `issues`; lo ilegible va a `null` (fondo o peso)
+  y se rellena el resto. Nombres: exacto sin tildes/mayúsculas; ambiguo => pedir ISIN.
+  openpyxl + defusedxml (archivos no confiables). Plantilla: `GET /api/portfolios/template`
+  con fondos de ejemplo del catálogo.
 - **Gráfico** (`ComparisonChart`): eje X temporal con ticks calculados por
   `timeTicks()` (días/semanas/meses/años según el rango; 1 ene -> año, día 1 ->
   mes, resto -> "15 mar"). La leyenda son botones: clic oculta/muestra la serie
@@ -162,6 +174,12 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
   - [x] Primer despliegue (2026-12-06): https://fund-portfolio-bench-322287796757.us-east1.run.app
         (revisión 00001, build ~3 min). Lee Delta + SQLite de `gs://fund-portfolio-bench-data` sin
         errores. Desde España: ~0,17 s base, 1ª comparación ~1-3,7 s (lee del bucket), repetida ~0,2 s
+  - [x] Dominio propio (2026-12-06), funciona y es la URL que usa el usuario:
+        https://fundportfoliobench.com y https://www.fundportfoliobench.com. Dominio y DNS en
+        Cloudflare (todo *DNS only*: LaLiga bloquea sus IPs en España); `www` y raíz → un domain
+        mapping de Cloud Run cada uno (`deploy/domain.ps1`, DEPLOY.md §7). Sin cambios de código.
+        Tutorial: `notas/dominio-propio.md` (gitignored)
+  - [x] Importar carteras desde .xlsx/.csv o celdas pegadas + plantilla (2026-12-06)
   - [ ] Posible mejora: cachear la `DeltaTable` (hoy cada `scan_delta` relee el log de GCS)
   - [ ] Manejo de errores en la UI y tests e2e
 
@@ -175,3 +193,5 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
    Datos subidos y web desplegada el 2026-12-06. Falta decidir licencia del repo.
 2. ~~Confirmar la semántica de `total_return`~~: confirmado, es un índice de
    rentabilidad total (nivel).
+3. Dominio (2026-12-06): comprado, verificado y mapeo de Cloud Run creado. Falta el DNS en
+   Cloudflare (A/AAAA de la raíz) y los certificados (`notas/dominio-propio.md` §8).

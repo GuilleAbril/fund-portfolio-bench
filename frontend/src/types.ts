@@ -69,3 +69,30 @@ export interface ChartSeries {
   returnPct: number;
   annualized: boolean;
 }
+
+/** Importación de carteras desde .xlsx / .csv o celdas pegadas. */
+export interface ImportedHolding {
+  /** null: fondo no encontrado, ambiguo, repetido o vacío. */
+  fund: Fund | null;
+  /** Peso en %; null: vacío o no válido. */
+  weight: number | null;
+  issue: string | null;
+}
+
+export interface ImportedPortfolio {
+  name: string;
+  /** Vacía => la cartera queda sin rellenar. */
+  holdings: ImportedHolding[];
+}
+
+export interface ImportIssue {
+  /** null => problema general del archivo. */
+  portfolio: string | null;
+  message: string;
+}
+
+export interface PortfolioImportResponse {
+  /** Siempre 5 carteras, por posición. */
+  portfolios: ImportedPortfolio[];
+  issues: ImportIssue[];
+}

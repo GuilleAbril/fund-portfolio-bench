@@ -153,13 +153,21 @@ $env:FPB_GCP_CREDENTIALS_PATH = "C:/ruta/service-account.json"
   fondos destacados (un poco de cada categoría; lista en
   `backend/app/data/featured.py`); el buscador filtra todo el catálogo por
   nombre o ISIN y las 4 columnas se ordenan con clic en la cabecera.
-- **Comparar Carteras**: carteras con pesos y frecuencia de rebalanceo.
+- **Comparar Carteras**: carteras con pesos y frecuencia de rebalanceo. Se
+  pueden **cargar desde un .xlsx / .csv** (botón o arrastrando el archivo) o
+  **pegando celdas copiadas de Excel / Google Sheets**. Formato: un bloque de 2
+  columnas por cartera (hasta 5), con el nombre arriba y debajo pares
+  fondo (ISIN o nombre) | peso %; el botón *Descargar plantilla* baja un ejemplo.
+  Lo que no se pueda leer (fondo inexistente, peso no válido...) se deja vacío
+  con un aviso, y una cartera cuyos pesos no suman 100 % se carga pero queda
+  marcada.
 - En los gráficos, **pulsa un nombre de la leyenda para ocultar o mostrar**
   esa serie. El eje X adapta las marcas a la escala (días, meses o años).
 
 API (detalle en http://localhost:8000/docs): `GET /health`,
 `GET /api/funds`, `GET /api/funds/featured`, `GET /api/funds/search?q=`, `POST /api/compare`,
-`POST /api/portfolios/compare`.
+`POST /api/portfolios/compare`, `POST /api/portfolios/import` (cuerpo: el archivo o el
+texto pegado tal cual), `GET /api/portfolios/template`.
 
 ## 5. Tests
 
@@ -182,6 +190,7 @@ npm run build            # comprobación de tipos (tsc) + build de producción
 | `test_portfolio.py` | Simulación de carteras y rebalanceo |
 | `test_data.py` | Capa de datos: catálogo SQLite, búsqueda, esquema y lectura de la Delta |
 | `test_metadata_sync.py` | SQLite en `gs://` con GCS simulado: descarga única, refresco solo si cambia, tolerancia a fallos |
+| `test_portfolio_import.py` | Importación de carteras (.xlsx, .csv, pegado): formato, avisos y plantilla |
 | `test_api.py` | Endpoints HTTP |
 
 También están en VS Code (panel *Testing*), configurado en `.vscode/settings.json`.
@@ -209,7 +218,7 @@ frontend/src/
   components/             Pestañas, FundCombobox, PeriodSelector, ComparisonChart
   utils/timeAxis.ts       Marcas del eje temporal
 Dockerfile                Imagen de Cloud Run: API + frontend compilado
-deploy/                   Script de despliegue (deploy.ps1) y limpieza de imágenes
+deploy/                   Despliegue (deploy.ps1), dominio propio (domain.ps1) y limpieza de imágenes
 .claude/                  Configuración de Claude Code y slash commands (/backend, /frontend, /test)
 .vscode/settings.json     Intérprete (backend/.venv) y pytest en el panel Testing
 CLAUDE.md                 Contexto técnico del proyecto
@@ -219,8 +228,9 @@ DEPLOY.md                 Despliegue en Google Cloud
 ## 7. Despliegue
 
 En Google Cloud Run, como un único servicio (API + web) que lee los datos de un
-bucket de Cloud Storage. Paso a paso, costes y límite de gasto en
-[DEPLOY.md](DEPLOY.md). Para probar la imagen en local:
+bucket de Cloud Storage, publicado en <https://www.fundportfoliobench.com>
+(dominio en Cloudflare + *domain mapping* de Cloud Run). Paso a paso, costes,
+límite de gasto y dominio en [DEPLOY.md](DEPLOY.md). Para probar la imagen en local:
 
 ```powershell
 docker build -t fund-portfolio-bench .
@@ -231,9 +241,9 @@ docker run --rm -p 8080:8080 -v "${PWD}/backend/data:/data" `
 
 ## 8. Estado
 
-Fases 1–6 hechas (datos, métricas, API, web, carteras). Fase 7 en curso:
-contenedor y scripts de despliegue listos; falta el primer despliegue contra un
-bucket real, el manejo de errores en la UI y tests e2e. Detalle en
+Fases 1–6 hechas (datos, métricas, API, web, carteras). Fase 7 en curso: web
+desplegada en Cloud Run con los datos en GCS y dominio propio en montaje; falta
+el manejo de errores en la UI y tests e2e. Detalle en
 [CLAUDE.md](CLAUDE.md).
 
 [uv]: https://docs.astral.sh/uv/

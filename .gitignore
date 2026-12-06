@@ -26,6 +26,9 @@ frontend/vite.config.d.ts
 # Claude Code: ajustes personales
 .claude/settings.local.json
 
+# Notas personales
+notas/
+
 # Editor / SO
 .DS_Store
 Thumbs.db

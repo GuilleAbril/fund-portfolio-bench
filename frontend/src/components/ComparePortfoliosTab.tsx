@@ -2,10 +2,17 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { comparePortfolios, type PortfolioInput } from "../api/client";
-import type { ChartSeries, Fund, Period, RebalanceFrequency } from "../types";
+import type {
+  ChartSeries,
+  Fund,
+  Period,
+  PortfolioImportResponse,
+  RebalanceFrequency,
+} from "../types";
 import { ComparisonChart } from "./ComparisonChart";
 import { FundCombobox } from "./FundCombobox";
 import { PeriodSelector } from "./PeriodSelector";
+import { PortfolioImport } from "./PortfolioImport";
 
 const PORTFOLIO_COUNT = 5;
 const PORTFOLIO_COLORS = ["#4878b8", "#3d7a5a", "#a07838", "#944040", "#685098"];
@@ -22,6 +29,8 @@ interface HoldingState {
   id: number;
   fund: Fund | null;
   weight: number;
+  /** Problema de la importación en esta fila; se borra al editarla. */
+  issue?: string;
 }
 
 interface PortfolioState {
@@ -41,6 +50,25 @@ function initialPortfolios(): PortfolioState[] {
     name: `Cartera ${i + 1}`,
     holdings: [newHolding()],
   }));
+}
+
+/** Carteras del formulario a partir de una importación (vacío donde no se pudo leer). */
+function fromImport(result: PortfolioImportResponse): PortfolioState[] {
+  return Array.from({ length: PORTFOLIO_COUNT }, (_, i) => {
+    const imported = result.portfolios[i];
+    if (!imported || imported.holdings.length === 0) {
+      return { name: imported?.name ?? `Cartera ${i + 1}`, holdings: [newHolding()] };
+    }
+    return {
+      name: imported.name,
+      holdings: imported.holdings.map((h) => ({
+        id: ++holdingSeq,
+        fund: h.fund,
+        weight: h.weight ?? 0,
+        issue: h.issue ?? undefined,
+      })),
+    };
+  });
 }
 
 function weightSum(portfolio: PortfolioState): number {
@@ -108,6 +136,11 @@ export function ComparePortfoliosTab() {
 
   return (
     <div>
+      <PortfolioImport
+        hasData={portfolios.some((p) => p.holdings.some((h) => h.fund))}
+        onImport={(result) => setPortfolios(fromImport(result))}
+      />
+
       <div className="portfolio-grid">
         {portfolios.map((portfolio, pIndex) => {
           const sum = weightSum(portfolio);
@@ -130,7 +163,11 @@ export function ComparePortfoliosTab() {
                 </span>
 
                 {portfolio.holdings.map((holding, hIndex) => (
-                  <div key={holding.id} className="holding-row">
+                  <div
+                    key={holding.id}
+                    className={`holding-row ${holding.issue ? "has-issue" : ""}`}
+                    title={holding.issue}
+                  >
                     <FundCombobox
                       value={holding.fund}
                       hideClear
@@ -138,7 +175,7 @@ export function ComparePortfoliosTab() {
                         update(pIndex, (p) => ({
                           ...p,
                           holdings: p.holdings.map((h, i) =>
-                            i === hIndex ? { ...h, fund } : h,
+                            i === hIndex ? { ...h, fund, issue: undefined } : h,
                           ),
                         }))
                       }
@@ -158,7 +195,7 @@ export function ComparePortfoliosTab() {
                           ...p,
                           holdings: p.holdings.map((h, i) =>
                             i === hIndex
-                              ? { ...h, weight: isNaN(val) ? 0 : val }
+                              ? { ...h, weight: isNaN(val) ? 0 : val, issue: undefined }
                               : h,
                           ),
                         }));
