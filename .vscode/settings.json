@@ -1,0 +1,11 @@
+{
+  // Intérprete del proyecto: el .venv que crea `uv sync` en backend/.
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
+
+  // Panel "Testing" de VS Code (equivale a `cd backend && uv run pytest`).
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["tests"]
+}

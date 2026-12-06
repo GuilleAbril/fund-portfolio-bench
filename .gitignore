@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Entorno / secretos
+.env
+*-service-account*.json
+gcp-credentials*.json
+
+# Datos locales: tabla Delta + SQLite (sembrados o reales del usuario)
+backend/data/
+
+# Node / frontend
+node_modules/
+dist/
+*.local
+*.tsbuildinfo
+# Salida de `tsc -b` (tsconfig.node.json es composite): se regenera en cada build
+frontend/vite.config.js
+frontend/vite.config.d.ts
+
+# Claude Code: ajustes personales
+.claude/settings.local.json
+
+# Editor / SO
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

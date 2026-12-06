@@ -1,0 +1,163 @@
+# Fund Portfolio Bench
+
+Aplicación web para comparar fondos de inversión y carteras de fondos.
+
+## Stack
+
+- **Backend**: Python 3.12, FastAPI, Polars, deltalake (delta-rs). Gestor: `uv`.
+- **Frontend**: Vite + React + TypeScript, React Query, Recharts.
+- **Datos**: tabla Delta particionada por ISIN + SQLite de metadatos. Local: `backend/data/` (gitignored). Producción: GCS (`gs://`).
+- **Repo**: monorepo (`backend/` + `frontend/` + `.claude/`), **público** en GitHub.
+  Nada de datos, secretos ni rutas personales. La documentación de este repo no
+  menciona cómo ni con qué se generan los datos: solo el contrato que espera el
+  backend (ver *Modelo de datos*).
+
+## Estructura
+
+```
+backend/app/
+  main.py               App FastAPI, CORS, lifespan (descarga el SQLite si es gs://)
+  api/                  Routers: funds, comparison, portfolios
+  core/config.py        Settings (pydantic-settings, prefijo de entorno FPB_)
+  core/cache.py         Caché TTL en memoria
+  data/metadata_db.py   Lectura del SQLite de metadatos (siembra sintética); conexiones que se cierran siempre
+  data/metadata_sync.py Ruta local del SQLite; si FPB_METADATA_DB_PATH es gs://, copia local sincronizada
+  data/synthetic.py     Generador de cotizaciones sintéticas (MBG por ISIN)
+  data/delta_reader.py  Lectura de la tabla Delta (local o GCS) + seeding local
+  data/featured.py      Fondos destacados por categoría (vista por defecto de Fondos disponibles)
+  data/catalog.py       Fachada: metadatos (SQLite) + cotizaciones (Delta) con caché
+  services/periods.py   Resolución de periodos y rentabilidad (CAGR / periodo)
+  services/comparison.py  Comparación de fondos
+  services/portfolio.py   Simulación y comparación de carteras (rebalanceo)
+  services/metrics.py   Cálculo de métricas con Polars
+  schemas/              Modelos Pydantic
+backend/tests/          Tests con datos sintéticos deterministas
+frontend/src/
+  api/client.ts         Cliente HTTP tipado
+  components/           FundCombobox, PeriodSelector, ComparisonChart, pestañas
+  utils/timeAxis.ts     Ticks de calendario del eje X (d3-scale `scaleUtc`) y etiquetas en español
+  App.tsx               Shell con 3 pestañas
+```
+
+## Comandos
+
+| Acción            | Comando                                                       |
+| ----------------- | ------------------------------------------------------------- |
+| Instalar backend  | `cd backend && uv sync`                                       |
+| Arrancar API      | `cd backend && uv run uvicorn app.main:app --reload`          |
+| Tests backend     | `cd backend && uv run pytest`                                 |
+| Lint backend      | `cd backend && uv run ruff check .`                           |
+| Instalar frontend | `cd frontend && npm install`                                  |
+| Arrancar frontend | `cd frontend && npm run dev`                                  |
+| Build / tipos     | `cd frontend && npm run build`                                |
+
+Guía completa de uso, variables y tests para personas: `README.md`. VS Code:
+`.vscode/settings.json` fija el intérprete en `backend/.venv` y pytest en el
+panel Testing.
+
+## Modelo de datos
+
+**Metadatos** — SQLite `metadata_funds.db`, tabla `funds`:
+
+| Columna      | Tipo | Descripción                                     |
+| ------------ | ---- | ----------------------------------------------- |
+| `isin`       | str  | Identificador del fondo (clave)                 |
+| `name`       | str  | Nombre del fondo                                |
+| `start_date` | str  | Primera fecha con datos en la Delta (`YYYY-MM-DD`) |
+| `end_date`   | str  | Última fecha con datos en la Delta (`YYYY-MM-DD`)  |
+
+Es la **única** tabla del SQLite que usa la web, y la lee en modo `ro`
+(`metadata_db._connect`). La pestaña *Fondos disponibles* muestra sus 4
+columnas: por defecto 25 destacados (`GET /api/funds/featured`, round-robin
+entre las categorías de `featured.py`, saltando ISINs no cargados); al escribir
+en el buscador filtra en cliente todo el catálogo (`GET /api/funds`) por
+nombre/ISIN (sin tildes, todas las palabras) y ordena por columna. El backend y
+el frontend nunca escriben datos (excepción: la siembra sintética local). El
+SQLite puede traer otras tablas: el backend las ignora.
+
+**Cotizaciones** — tabla Delta particionada por `isin`, columnas `isin` (str),
+`date` (date), `total_return` (float64). `total_return` es un índice de
+rentabilidad total (nivel, dividendos reinvertidos), no un retorno diario; una
+fila por `(isin, date)`, solo días hábiles. La misma ruta de código sirve para
+local (carpeta `data/`) y para GCP (URI `gs://`), configurable con
+`FPB_DELTA_TABLE_PATH`.
+
+Esta Delta + la tabla `funds` son el **contrato de datos** del backend: quien
+genere los datos debe escribir exactamente este esquema (`funds.start_date` /
+`end_date` = primera / última fecha del fondo en la Delta). Si cambia, cambian
+`metadata_db.py` (`_SELECT`, siembra), `schemas/funds.py`, `frontend/src/types.ts`
+y los tests. El catálogo real tiene miles de fondos.
+
+**Carpetas de datos** (ninguna va a git):
+
+| Carpeta | Qué hay |
+| ------- | ------- |
+| `backend/data/` | **Muestra de 50 fondos reales** (2026-12-06): los de `featured.py` por prioridad. La usa el backend por defecto. En un clon nuevo no existe y se siembran datos sintéticos |
+| `../fund-portfolio-bench-data/` | **Carga completa** (2026-12-05: 3231 fondos, 8,35 M filas, Delta ~165 MB, SQLite ~1,6 MB), fuera del repo. Se sube **a mano** a GCS, de donde lee la web desplegada |
+
+Para usar la carga completa en local (rutas relativas a `backend/`):
+`FPB_DELTA_TABLE_PATH=../../fund-portfolio-bench-data/funds_total_return`,
+`FPB_METADATA_DB_PATH=../../fund-portfolio-bench-data/metadata_funds.db`,
+`FPB_SEED_SYNTHETIC=false`.
+
+**SQLite en GCS** — SQLite no abre ficheros remotos. Con
+`FPB_METADATA_DB_PATH=gs://...`, `metadata_sync.resolve_db_path()` descarga el
+`.db` a `FPB_METADATA_LOCAL_CACHE` (vacío => temp del sistema) en el arranque
+(`lifespan`) y, como mucho cada `FPB_METADATA_REFRESH_SECONDS` (300), consulta
+solo la `generation` del blob y lo re-descarga si cambió (descarga a
+`.download` + `os.replace` atómico). Si GCS falla y hay copia, se sigue
+sirviendo. El backend solo lee. Decisión tomada frente a Cloud SQL (~8-10 €/mes
+siempre encendida), Firestore (sin `LIKE`, obliga a remodelar), BD externas
+(latencia por consulta) y Cloud Storage FUSE (lento e inestable con SQLite): coste
+≈ 0 y consultas locales en microsegundos. Límite: la app no puede escribir; si
+algún día guarda datos de usuarios, pasar a una BD gestionada.
+Tests: `tests/test_metadata_sync.py` (GCS simulado, `_blob` parcheado).
+
+**Seeding sintético** — con `FPB_SEED_SYNTHETIC=true` (por defecto), si faltan
+la tabla Delta o el SQLite en local se generan datos sintéticos deterministas.
+Permite ejecutar y testear sin GCP. No afecta a rutas `gs://`.
+
+**Periodos y rentabilidad**: si el periodo abarca ≥ 1 año se muestra el CAGR;
+si es menor (p. ej. YTD) se muestra la rentabilidad simple del periodo. La
+leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
+
+## Convenciones
+
+- **Polars**: usar `LazyFrame` / `scan_delta` para que el filtro por `isin`
+  haga poda de particiones. Materializar con `.collect()` lo más tarde posible.
+- **Retornos**: retorno simple (aritmético) entre observaciones consecutivas.
+- **Anualización**: `trading_days_per_year` (252 por defecto, configurable).
+- **Configuración**: vía `Settings` en `core/config.py`. Variables de entorno
+  con prefijo `FPB_`. Las credenciales de GCP van en `.env` (gitignored),
+  nunca en el código ni en `.claude/`.
+- **Fuente de datos**: tabla Delta en `FPB_DELTA_TABLE_PATH` (local o `gs://`).
+  En local se siembra sintéticamente si falta (`FPB_SEED_SYNTHETIC`).
+- **Gráfico** (`ComparisonChart`): eje X temporal con ticks calculados por
+  `timeTicks()` (días/semanas/meses/años según el rango; 1 ene -> año, día 1 ->
+  mes, resto -> "15 mar"). La leyenda son botones: clic oculta/muestra la serie
+  (`hide` de Recharts), recordada por `ChartSeries.id` (ISIN o nombre de cartera).
+
+## Estado y fases
+
+- [x] Fase 1 — Andamiaje del monorepo y `.claude/`
+- [x] Fase 2 — Capa de datos (Delta/GCS + modo sintético)
+- [x] Fase 3 — Servicio de métricas con tests
+- [x] Fase 4 — Metadatos SQLite + API (comparación de fondos y carteras)
+- [x] Fase 5 — Frontend: pestañas Comparar Fondos y Fondos Disponibles
+- [x] Fase 6 — Carteras: simulación con pesos y rebalanceo
+- [ ] Fase 7 — Pulido: despliegue en Cloud Run con datos GCS, manejo de errores, e2e
+  - [ ] Repo público en GitHub (2026-12-06, lo hace el usuario). Falta decidir licencia.
+        `bypassPermissions` está en `.claude/settings.local.json` (gitignored), no en `settings.json`
+  - [x] SQLite en GCS: descarga al arrancar + refresco por `generation` (`metadata_sync.py`)
+  - [ ] Probar contra un bucket real (Delta + SQLite en `gs://`)
+  - [ ] Dockerfile / despliegue Cloud Run (servir `frontend/dist` o desplegarlo aparte)
+  - [ ] Manejo de errores en la UI y tests e2e
+
+## Pendiente del usuario
+
+1. Para GCP/Cloud Run: configurar `FPB_DELTA_TABLE_PATH=gs://<bucket>/<ruta>`
+   y método de autenticación (service account JSON en `.env` o ADC). Subir a mano
+   al bucket la Delta y el SQLite de `../fund-portfolio-bench-data/` (no el
+   `metadata_funds.db.bak-antes-merge` que hay al lado).
+2. ~~Confirmar la semántica de `total_return`~~: confirmado, es un índice de
+   rentabilidad total (nivel).
