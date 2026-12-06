@@ -146,8 +146,8 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
 - [x] Fase 5 — Frontend: pestañas Comparar Fondos y Fondos Disponibles
 - [x] Fase 6 — Carteras: simulación con pesos y rebalanceo
 - [ ] Fase 7 — Pulido: despliegue en Cloud Run con datos GCS, manejo de errores, e2e
-  - [ ] Repo público en GitHub (2026-12-06, lo hace el usuario). Falta decidir licencia.
-        `bypassPermissions` está en `.claude/settings.local.json` (gitignored), no en `settings.json`
+  - [x] Repo público en GitHub (2026-12-06, `GuilleAbril/fund-portfolio-bench`). Falta decidir
+        licencia. `bypassPermissions` está en `.claude/settings.local.json` (gitignored)
   - [x] SQLite en GCS: descarga al arrancar + refresco por `generation` (`metadata_sync.py`)
   - [ ] Probar contra un bucket real (Delta + SQLite en `gs://`)
   - [ ] Dockerfile / despliegue Cloud Run (servir `frontend/dist` o desplegarlo aparte)
