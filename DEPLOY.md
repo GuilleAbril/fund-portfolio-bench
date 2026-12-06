@@ -7,7 +7,9 @@ Los datos (tabla Delta + SQLite, ver *Modelo de datos* en el
 con una cuenta de servicio que solo puede leer ese bucket.
 
 ```
-navegador ──► Cloud Run  fund-portfolio-bench  (escala a 0, máx. 2 instancias)
+navegador (https://www.fundportfoliobench.com, §7)
+   ▼
+Cloud Run  fund-portfolio-bench  (escala a 0, máx. 2 instancias)
                  │  lee (cuenta de servicio fpb-web, solo lectura)
                  ▼
               gs://<bucket>/funds_total_return/   (Delta)
@@ -26,7 +28,8 @@ Registry (0,5 GB). Lo que se configura aquí para que no crezca:
 
 - Cloud Run con **mínimo 0 instancias** (sin visitas no cuesta nada), **CPU solo
   durante las peticiones** y **máximo 2 instancias**.
-- Sin balanceador de carga ni bases de datos gestionadas: URL `*.run.app`.
+- Sin balanceador de carga ni bases de datos gestionadas. El dominio propio usa
+  el *domain mapping* de Cloud Run, gratis (§7).
 - El bucket sin *soft delete* (no se paga por ficheros borrados) y Artifact
   Registry conservando solo las 2 últimas imágenes.
 - Presupuesto con avisos y tope de gasto de Cloud Run (§4).
@@ -161,7 +164,44 @@ antiguos (`gcloud run services delete fund-portfolio-bench --region us-east1`,
 `gcloud storage rm --recursive gs://<bucket-antiguo>`). Fuera de EE. UU. el
 almacenamiento ya no entra en la capa gratuita (con ~170 MB son céntimos al mes).
 
-## 7. Problemas
+El dominio propio va ligado a la región: hay que recrear los mapeos en la
+nueva (§7).
+
+## 7. Dominio propio: `www.fundportfoliobench.com`
+
+```
+www.fundportfoliobench.com   DNS en Cloudflare: CNAME www → ghs.googlehosted.com
+fundportfoliobench.com       DNS en Cloudflare: 4 A + 4 AAAA de Google
+   │  (todos DNS only, sin proxy)
+   ▼
+Cloud Run domain mapping (certificado HTTPS de Google) ──► servicio fund-portfolio-bench
+```
+
+- **Dominio y DNS**: Cloudflare Registrar (~10,5 $/año, renovación automática).
+- **`www` y la raíz**: un *domain mapping* de Cloud Run para cada uno, gratis.
+  Se crean con `.\deploy\domain.ps1 -Project <proyecto>` (`www`, por defecto) y
+  `-Domain fundportfoliobench.com` (raíz); el script muestra los registros DNS
+  que pide Google y el estado del certificado. Las dos direcciones sirven la
+  web. Requisitos: el dominio verificado en Google Search Console **con la misma
+  cuenta que usa `gcloud`** (registro TXT en Cloudflare) y
+  `gcloud components install beta`.
+- Los registros deben ir **sin proxy** (nube gris): con proxy, Google no emite
+  el certificado, y en España las IPs de Cloudflare se bloquean durante los
+  partidos de LaLiga (por eso la raíz no se redirige con Cloudflare).
+- El código no depende del dominio (la API se llama con rutas relativas `/api`)
+  y redesplegar no lo afecta: el mapeo apunta al servicio.
+- El *domain mapping* está en *preview* y solo existe en algunas regiones
+  ([lista](https://cloud.google.com/run/docs/mapping-custom-domains)). Si da
+  problemas, la alternativa es Firebase Hosting con rewrite a Cloud Run.
+
+Comprobar:
+
+```powershell
+curl.exe -s https://www.fundportfoliobench.com/health   # {"status":"ok"}
+curl.exe -s https://fundportfoliobench.com/health       # {"status":"ok"}
+```
+
+## 8. Problemas
 
 | Síntoma | Qué hacer |
 | --- | --- |
@@ -170,3 +210,5 @@ almacenamiento ya no entra en la capa gratuita (con ~170 MB son céntimos al mes
 | `No se pudo descargar el SQLite de metadatos al arrancar` en los logs | Revisa `FPB_METADATA_DB_PATH` (`gcloud run services describe fund-portfolio-bench`) y que el fichero esté en el bucket |
 | La web devuelve 5xx de golpe y la consola muestra un aviso de tope de gasto | Se ha alcanzado el tope de Cloud Run (§4): espera al mes siguiente o súbelo/quítalo en la consola |
 | La primera visita tarda varios segundos | Arranque en frío. `--min-instances 1` lo evita, pero deja una instancia siempre encendida (deja de ser gratis) |
+| `domain.ps1`: "Dominio no verificado" | La cuenta de `gcloud` (`gcloud auth list`) no ha verificado el dominio en Search Console (§7) |
+| Error de certificado más de 24 h | Algún registro del dominio está con proxy: ponerlo en *DNS only* |
