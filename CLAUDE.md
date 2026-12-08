@@ -40,12 +40,22 @@ frontend/src/
   App.tsx               Shell con 3 pestañas
 Dockerfile              Imagen única de Cloud Run: node (npm run build) + python/uv; FastAPI sirve
                         /api y el frontend en / (FPB_FRONTEND_DIST=/app/static, FPB_SEED_SYNTHETIC=false)
-deploy/deploy.ps1       gcloud run deploy --source (us-east1, min 0, máx 2 instancias, 1 vCPU/1 GiB)
-deploy/domain.ps1       Domain mapping de Cloud Run para el dominio propio (DEPLOY.md §7)
-deploy/domain.ps1       Domain mapping de Cloud Run para www.fundportfoliobench.com (idempotente:
-                        comprueba verificación, crea si falta, muestra registros DNS y estado del cert.)
-DEPLOY.md               Guía de despliegue para personas (preparación única, coste, límite de gasto,
-                        §7 dominio propio)
+infra/                  Terraform (provider google ~> 8, estado en gs://<proyecto>-tfstate, se aplica en
+                        local, nunca desde GitHub): APIs, bucket de datos (prevent_destroy), fpb-web,
+                        Artifact Registry, servicio Cloud Run (ignora la imagen, build_config, scaling
+                        de servicio), allUsers invoker, domain mappings (ignora campos que los recrearían)
+                        y github.tf (Workload Identity: solo repo + refs/heads/main + environment
+                        production; cuenta fpb-deployer: run.developer, actAs fpb-web, AR writer).
+                        imports.tf adopta lo creado a mano (plan verificado: 0 change, 0 destroy).
+                        terraform.tfvars gitignored
+.github/workflows/      ci.yml (PR y ramas: ruff, pytest, npm build; workflow_call) y deploy.yml (push a
+                        main/manual: ci -> aprobación del environment production -> docker build en el
+                        runner -> push a AR con tag = SHA -> `gcloud run services update --image`)
+deploy/deploy.ps1|.sh   Alternativa a Terraform/Actions, mismos pasos y valores: infra | github | domain |
+                        app (-Build local = docker en el equipo + push, o cloud = --source). Si cambian
+                        CPU/memoria/instancias/env, cambiar en infra/ y en los dos scripts
+DEPLOY.md               Guía para personas: §1 Terraform, §3.1 Actions, §3.2 a mano, §4 infra a mano,
+                        §5 límite de gasto, §8 dominio propio
                         Subir los datos al bucket NO es de este repo (decisión del usuario): aquí
                         solo crear recursos y desplegar; la web solo exige el contrato de datos
 ```
@@ -177,9 +187,14 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
   - [x] Dominio propio (2026-12-06), funciona y es la URL que usa el usuario:
         https://fundportfoliobench.com y https://www.fundportfoliobench.com. Dominio y DNS en
         Cloudflare (todo *DNS only*: LaLiga bloquea sus IPs en España); `www` y raíz → un domain
-        mapping de Cloud Run cada uno (`deploy/domain.ps1`, DEPLOY.md §7). Sin cambios de código.
+        mapping de Cloud Run cada uno (`deploy.ps1 domain` o Terraform `domains`, DEPLOY.md §8).
         Tutorial: `notas/dominio-propio.md` (gitignored)
   - [x] Importar carteras desde .xlsx/.csv o celdas pegadas + plantilla (2026-12-06)
+  - [ ] Terraform (`infra/`) + GitHub Actions con aprobación manual + `deploy.sh` (2026-12-08).
+        Hecho por el usuario: bucket de estado `gs://fund-portfolio-bench-tfstate` (versionado),
+        `terraform init` + `plan` (14 imports, 8 altas de GitHub, 0 cambios) y environment
+        `production` en GitHub (reviewer + solo main + 6 variables). Falta `terraform apply` y
+        aprobar el primer despliegue de Actions. Tutorial: `notas/terraform-y-github-actions.md`
   - [ ] Posible mejora: cachear la `DeltaTable` (hoy cada `scan_delta` relee el log de GCS)
   - [ ] Manejo de errores en la UI y tests e2e
 
@@ -193,5 +208,3 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
    Datos subidos y web desplegada el 2026-12-06. Falta decidir licencia del repo.
 2. ~~Confirmar la semántica de `total_return`~~: confirmado, es un índice de
    rentabilidad total (nivel).
-3. Dominio (2026-12-06): comprado, verificado y mapeo de Cloud Run creado. Falta el DNS en
-   Cloudflare (A/AAAA de la raíz) y los certificados (`notas/dominio-propio.md` §8).

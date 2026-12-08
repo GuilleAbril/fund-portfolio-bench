@@ -218,7 +218,9 @@ frontend/src/
   components/             Pestañas, FundCombobox, PeriodSelector, ComparisonChart
   utils/timeAxis.ts       Marcas del eje temporal
 Dockerfile                Imagen de Cloud Run: API + frontend compilado
-deploy/                   Despliegue (deploy.ps1), dominio propio (domain.ps1) y limpieza de imágenes
+infra/                    Terraform: infraestructura en Google Cloud (servicio, bucket, IAM, dominio, acceso de GitHub)
+.github/workflows/        CI (tests en cada PR) y despliegue desde main con aprobación manual
+deploy/                   Alternativa a mano: deploy.ps1 / deploy.sh (infra, dominio, GitHub y despliegue)
 .claude/                  Configuración de Claude Code y slash commands (/backend, /frontend, /test)
 .vscode/settings.json     Intérprete (backend/.venv) y pytest en el panel Testing
 CLAUDE.md                 Contexto técnico del proyecto
@@ -229,8 +231,26 @@ DEPLOY.md                 Despliegue en Google Cloud
 
 En Google Cloud Run, como un único servicio (API + web) que lee los datos de un
 bucket de Cloud Storage, publicado en <https://www.fundportfoliobench.com>
-(dominio en Cloudflare + *domain mapping* de Cloud Run). Paso a paso, costes,
-límite de gasto y dominio en [DEPLOY.md](DEPLOY.md). Para probar la imagen en local:
+(dominio en Cloudflare + *domain mapping* de Cloud Run).
+
+- **Infraestructura**: Terraform en [infra/](infra/), ejecutado en local.
+- **Código**: cada push a `main` pasa los tests y se despliega con GitHub
+  Actions tras aprobarlo a mano en GitHub (environment `production`).
+- **A mano, sin Terraform ni GitHub**: [deploy/deploy.ps1](deploy/deploy.ps1)
+  (PowerShell) o [deploy/deploy.sh](deploy/deploy.sh) (bash) crean la misma
+  infraestructura y despliegan, construyendo la imagen en tu equipo con Docker:
+
+  ```powershell
+  .\deploy\deploy.ps1 infra -Project <proyecto> -Bucket <bucket>   # una vez
+  .\deploy\deploy.ps1 app   -Project <proyecto> -Bucket <bucket>   # cada despliegue
+  ```
+  ```bash
+  bash deploy/deploy.sh infra --project <proyecto> --bucket <bucket>
+  bash deploy/deploy.sh app   --project <proyecto> --bucket <bucket>
+  ```
+
+Paso a paso, costes, límite de gasto y dominio en [DEPLOY.md](DEPLOY.md). Para
+probar la imagen en local:
 
 ```powershell
 docker build -t fund-portfolio-bench .
@@ -242,8 +262,9 @@ docker run --rm -p 8080:8080 -v "${PWD}/backend/data:/data" `
 ## 8. Estado
 
 Fases 1–6 hechas (datos, métricas, API, web, carteras). Fase 7 en curso: web
-desplegada en Cloud Run con los datos en GCS y dominio propio en montaje; falta
-el manejo de errores en la UI y tests e2e. Detalle en
+desplegada en Cloud Run con los datos en GCS, dominio propio, infraestructura en
+Terraform y despliegue con GitHub Actions. Falta el manejo de errores en la UI y
+tests e2e. Detalle en
 [CLAUDE.md](CLAUDE.md).
 
 [uv]: https://docs.astral.sh/uv/

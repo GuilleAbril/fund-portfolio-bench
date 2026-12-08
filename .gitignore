@@ -23,6 +23,13 @@ dist/
 frontend/vite.config.js
 frontend/vite.config.d.ts
 
+# Terraform: estado, caché de providers y valores del proyecto
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+infra/terraform.tfvars
+
 # Claude Code: ajustes personales
 .claude/settings.local.json
 

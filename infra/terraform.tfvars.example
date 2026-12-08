@@ -1,0 +1,6 @@
+# Copia a terraform.tfvars (gitignored) y rellena.
+project_id        = "<id-del-proyecto>"
+region            = "us-east1"
+data_bucket       = "<bucket-de-datos>"
+github_repository = "<propietario>/fund-portfolio-bench"
+domains           = ["www.example.com", "example.com"] # [] si no hay dominio propio
