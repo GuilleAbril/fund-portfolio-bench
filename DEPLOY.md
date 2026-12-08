@@ -184,7 +184,7 @@ Terraform) y hace el servicio público. Equivale a estos comandos:
 ```powershell
 $IMAGE = "us-east1-docker.pkg.dev/$PROJECT/cloud-run-source-deploy/fund-portfolio-bench:<etiqueta>"
 gcloud auth configure-docker us-east1-docker.pkg.dev       # una vez por equipo
-docker build --platform linux/amd64 -t $IMAGE .            # Cloud Run necesita amd64
+docker build --platform linux/amd64 --provenance=false -t $IMAGE .   # amd64 para Cloud Run; sin attestation (§9)
 docker push $IMAGE
 gcloud run services update fund-portfolio-bench --region us-east1 --image $IMAGE
 ```
@@ -340,6 +340,7 @@ curl.exe -s https://fundportfoliobench.com/health       # {"status":"ok"}
 | *Deploy* en GitHub: `Permission 'iam.serviceAccounts.getAccessToken' denied` | Falta el permiso de GitHub sobre `fpb-deployer` (`terraform apply` o `deploy.ps1 github`), o `GCP_DEPLOYER_SA` está mal |
 | *Deploy* en GitHub: `denied: Permission ... artifactregistry` al hacer push | `ARTIFACT_REPOSITORY` o `GCP_REGION` no coinciden con el repositorio real |
 | `deploy.ps1 app -Build cloud` falla por permisos en Cloud Build | Da a la cuenta de servicio de Compute el rol de builder: `$N = gcloud projects describe $PROJECT --format "value(projectNumber)"` y `gcloud projects add-iam-policy-binding $PROJECT --member "serviceAccount:$N-compute@developer.gserviceaccount.com" --role roles/run.builder` |
+| En Artifact Registry salen 2-3 versiones por despliegue (sin etiqueta) | Imagen construida sin `--provenance=false`: Docker añade un índice y una *attestation*, y la limpieza "conservar 2" cuenta cada pieza |
 | `docker push`: `unauthenticated` | `gcloud auth configure-docker us-east1-docker.pkg.dev` (lo hace el script) y `gcloud auth login` |
 | La web carga pero sin fondos / error 500, y en los logs `403` o `Permission denied` de GCS | Falta el rol `roles/storage.objectViewer` de `fpb-web` en el bucket (§1) |
 | `No se pudo descargar el SQLite de metadatos al arrancar` en los logs | Revisa `FPB_METADATA_DB_PATH` (`gcloud run services describe fund-portfolio-bench`) y que el fichero esté en el bucket |

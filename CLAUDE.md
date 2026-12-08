@@ -190,11 +190,12 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
         mapping de Cloud Run cada uno (`deploy.ps1 domain` o Terraform `domains`, DEPLOY.md §8).
         Tutorial: `notas/dominio-propio.md` (gitignored)
   - [x] Importar carteras desde .xlsx/.csv o celdas pegadas + plantilla (2026-12-06)
-  - [ ] Terraform (`infra/`) + GitHub Actions con aprobación manual + `deploy.sh` (2026-12-08).
-        Hecho por el usuario: bucket de estado `gs://fund-portfolio-bench-tfstate` (versionado),
-        `terraform init` + `plan` (14 imports, 8 altas de GitHub, 0 cambios) y environment
-        `production` en GitHub (reviewer + solo main + 6 variables). Falta `terraform apply` y
-        aprobar el primer despliegue de Actions. Tutorial: `notas/terraform-y-github-actions.md`
+  - [x] Terraform (`infra/`) + GitHub Actions con aprobación manual + `deploy.sh` (2026-12-08).
+        Estado en `gs://fund-portfolio-bench-tfstate` (versionado); `apply`: 14 importados, 8
+        nuevos, 0 cambios. Environment `production` (reviewer + solo main + 6 variables). Primer
+        despliegue desde Actions OK (revisión 00003, tag = SHA); después `plan` = No changes.
+        Imágenes con `--provenance=false` (si no, índice + attestation = 3 versiones por
+        despliegue y la limpieza "conservar 2" no cuadra). Tutorial: `notas/terraform-y-github-actions.md`
   - [ ] Posible mejora: cachear la `DeltaTable` (hoy cada `scan_delta` relee el log de GCS)
   - [ ] Manejo de errores en la UI y tests e2e
 

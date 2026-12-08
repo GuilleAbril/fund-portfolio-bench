@@ -190,7 +190,7 @@ app)
     [[ -z "$(git -C "$root" status --porcelain)" ]] || tag="$tag-dirty-$(date +%Y%m%d%H%M%S)"
     image="$region-docker.pkg.dev/$project/$repository/$service:$tag"
     gcloud auth configure-docker "$region-docker.pkg.dev" --quiet
-    docker build --platform linux/amd64 -t "$image" "$root"
+    docker build --platform linux/amd64 --provenance=false -t "$image" "$root"
     docker push "$image"
     gcloud "${deploy_args[@]}" --image "$image"
   fi

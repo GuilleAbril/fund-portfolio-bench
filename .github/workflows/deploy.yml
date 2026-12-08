@@ -46,7 +46,9 @@ jobs:
       - name: Construir y subir la imagen
         run: |
           gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
-          docker build --platform linux/amd64 -t "$IMAGE" .
+          # Sin attestation: una sola versión por despliegue en Artifact Registry
+          # (la limpieza conserva las 2 últimas versiones).
+          docker build --platform linux/amd64 --provenance=false -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Desplegar la revisión

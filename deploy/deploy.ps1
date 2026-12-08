@@ -189,7 +189,7 @@ switch ($Step) {
             if (& git -C $root status --porcelain) { $tag += "-dirty-" + (Get-Date -Format "yyyyMMddHHmmss") }
             $image = "$Region-docker.pkg.dev/$Project/$Repository/${Service}:$tag"
             Invoke-Checked gcloud auth configure-docker "$Region-docker.pkg.dev" --quiet
-            Invoke-Checked docker build --platform linux/amd64 -t $image $root
+            Invoke-Checked docker build --platform linux/amd64 --provenance=false -t $image $root
             Invoke-Checked docker push $image
             Invoke-Checked gcloud @deployArgs --image $image
         }
