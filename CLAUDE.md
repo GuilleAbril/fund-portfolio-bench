@@ -11,6 +11,10 @@ Aplicación web para comparar fondos de inversión y carteras de fondos.
   Nada de datos, secretos ni rutas personales. La documentación de este repo no
   menciona cómo ni con qué se generan los datos: solo el contrato que espera el
   backend (ver *Modelo de datos*).
+- **Ramas** (decisión del usuario, 2026-12-08): se trabaja en `develop` (push ahí solo
+  pasa CI). `main` = producción: cada push a `main` lanza el despliegue (con aprobación
+  manual). Nunca commitear/pushear a `main` ni mergear sin que el usuario lo pida; para
+  desplegar, merge `develop` -> `main` (local + push, o PR en GitHub).
 
 ## Estructura
 
