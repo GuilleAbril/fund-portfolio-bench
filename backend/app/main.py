@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import comparison, funds, portfolios
 from app.core.config import settings
-from app.data import metadata_sync
+from app.data import delta_reader, metadata_sync
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +28,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             metadata_sync.resolve_db_path()
         except Exception:
             log.exception("No se pudo descargar el SQLite de metadatos al arrancar")
+    if delta_reader.is_gcs():
+        delta_reader.preload()
     yield
 
 

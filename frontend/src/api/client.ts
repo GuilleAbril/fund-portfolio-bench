@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import axios from "axios";
 
 import type {
@@ -17,16 +18,19 @@ export async function fetchFunds(): Promise<Fund[]> {
   return data;
 }
 
+/**
+ * Catálogo completo, compartido por todos los buscadores de fondos. Sin
+ * `staleTime` se volvería a descargar al montar cada selector.
+ */
+export const fundsQuery = queryOptions({
+  queryKey: ["funds"],
+  queryFn: fetchFunds,
+  staleTime: 60 * 60 * 1000,
+});
+
 /** Fondos destacados (vista por defecto de "Fondos disponibles"). */
 export async function fetchFeaturedFunds(): Promise<Fund[]> {
   const { data } = await api.get<Fund[]>("/funds/featured");
-  return data;
-}
-
-export async function searchFunds(query: string): Promise<Fund[]> {
-  const { data } = await api.get<Fund[]>("/funds/search", {
-    params: { q: query, limit: 20 },
-  });
   return data;
 }
 

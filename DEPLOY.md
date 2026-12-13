@@ -155,11 +155,26 @@ environment* `production`:
    `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOYER_SA`, `CLOUD_RUN_SERVICE` y
    `ARTIFACT_REPOSITORY`. Ninguna es secreta.
 
-**Desplegar**: haz merge o push a `main`. En *Actions* → *Deploy* → *Review
-deployments* → *Approve and deploy*. Tarda unos 3–4 minutos.
+**Ramas**: se trabaja en `develop`. Ahí cada push solo pasa los tests. `main`
+es lo que está en producción, y cada push a `main` lanza *Deploy*.
 
-**Volver atrás**: `git revert` del commit y push a `main`. También puedes abrir la
-ejecución de *Deploy* de un commit anterior → *Re-run all jobs*.
+**Desplegar**: lleva `develop` a `main`. Puede ser con una PR en GitHub
+(`develop` → `main`, *Merge*) o en local:
+
+```powershell
+git checkout main; git pull
+git merge develop
+git push
+git checkout develop
+```
+
+Después, en *Actions* → *Deploy* → *Review deployments* → *Approve and deploy*.
+Tarda unos 3–4 minutos. Si no apruebas, no se despliega: la ejecución se queda
+esperando y se puede cancelar.
+
+**Volver atrás**: `git revert` del commit en `main` y push (luego, `develop`
+se pone al día con un merge de `main`). También puedes abrir la ejecución de
+*Deploy* de un commit anterior → *Re-run all jobs*.
 
 ### 3.2 A mano desde tu equipo
 
@@ -262,7 +277,7 @@ presupuesto de Google Cloud por sí solo **solo avisa**; no para nada.
 | Qué | Cómo | Cuándo se ve |
 | --- | --- | --- |
 | Datos | Subir la versión nueva al bucket (§2) | Catálogo en ≤ 5 min (`FPB_METADATA_REFRESH_SECONDS`); cotizaciones en ≤ 15 min (`FPB_CACHE_TTL_SECONDS`) o al redesplegar |
-| Código | Push a `main` + aprobar (§3.1), o `deploy.ps1` / `deploy.sh app` (§3.2) | Al terminar el despliegue |
+| Código | Merge de `develop` a `main` + aprobar (§3.1), o `deploy.ps1` / `deploy.sh app` (§3.2) | Al terminar el despliegue |
 | Infraestructura | `terraform plan` / `apply` (§1) | Al aplicar (si cambia el servicio, crea una revisión nueva) |
 
 ## 7. Cambiar de región (p. ej. a Europa)
