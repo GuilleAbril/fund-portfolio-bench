@@ -216,6 +216,7 @@ backend/
 frontend/src/
   api/client.ts           Cliente HTTP tipado
   components/             Pestañas, FundCombobox, PeriodSelector, ComparisonChart
+  utils/fundSearch.ts     Búsqueda de fondos en el navegador
   utils/timeAxis.ts       Marcas del eje temporal
 Dockerfile                Imagen de Cloud Run: API + frontend compilado
 infra/                    Terraform: infraestructura en Google Cloud (servicio, bucket, IAM, dominio, acceso de GitHub)

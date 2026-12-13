@@ -1,10 +1,10 @@
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { searchFunds } from "../api/client";
-import { useDebounced } from "../hooks/useDebounced";
+import { fundsQuery } from "../api/client";
 import type { Fund } from "../types";
+import { matchesFund, searchTerms } from "../utils/fundSearch";
 
 interface Props {
   value: Fund | null;
@@ -13,6 +13,9 @@ interface Props {
   /** Oculta la X interna del combobox (la barra verde sigue visible). */
   hideClear?: boolean;
 }
+
+/** Máximo de sugerencias en el desplegable. */
+const MAX_SUGGESTIONS = 20;
 
 const label = (fund: Fund) => `${fund.name} - ${fund.isin}`;
 
@@ -24,7 +27,6 @@ export function FundCombobox({ value, onChange, placeholder, hideClear }: Props)
   const [listPos, setListPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const debounced = useDebounced(text, 200);
 
   useEffect(() => {
     setText(value ? label(value) : "");
@@ -60,11 +62,17 @@ export function FundCombobox({ value, onChange, placeholder, hideClear }: Props)
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const { data: suggestions = [] } = useQuery({
-    queryKey: ["fund-search", debounced],
-    queryFn: () => searchFunds(debounced),
-    enabled: open && debounced.trim().length > 0,
-  });
+  const catalog = useQuery(fundsQuery);
+
+  // Se busca en el catálogo ya descargado, sin llamar al backend.
+  const suggestions = useMemo(() => {
+    if (!open || (value && text === label(value))) return [];
+    const terms = searchTerms(text);
+    if (terms.length === 0) return [];
+    return (catalog.data ?? [])
+      .filter((fund) => matchesFund(fund, terms))
+      .slice(0, MAX_SUGGESTIONS);
+  }, [open, text, value, catalog.data]);
 
   function select(fund: Fund) {
     onChange(fund);
@@ -138,7 +146,10 @@ export function FundCombobox({ value, onChange, placeholder, hideClear }: Props)
             setOpen(true);
             setHighlight(0);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            if (catalog.isError) void catalog.refetch();
+          }}
           onKeyDown={onKeyDown}
         />
         {value && !hideClear && (

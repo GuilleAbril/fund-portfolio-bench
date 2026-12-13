@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
-import { fetchFeaturedFunds, fetchFunds } from "../api/client";
+import { fetchFeaturedFunds, fundsQuery } from "../api/client";
 import type { Fund } from "../types";
+import { matchesFund, searchTerms } from "../utils/fundSearch";
 
 type SortKey = keyof Fund;
 type SortDir = "asc" | "desc";
@@ -16,20 +17,6 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 
 /** Máximo de filas pintadas en una búsqueda (se ordena antes de recortar). */
 const MAX_ROWS = 200;
-
-/** Minúsculas y sin tildes, para comparar "gestion" con "Gestión". */
-function normalize(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
-}
-
-/** Todas las palabras de la búsqueda deben aparecer en el nombre o el ISIN. */
-function matches(fund: Fund, terms: string[]): boolean {
-  const haystack = normalize(`${fund.isin} ${fund.name}`);
-  return terms.every((term) => haystack.includes(term));
-}
 
 function compareFunds(a: Fund, b: Fund, key: SortKey, dir: SortDir): number {
   const va = a[key];
@@ -50,17 +37,14 @@ export function AvailableFundsTab() {
     queryKey: ["funds", "featured"],
     queryFn: fetchFeaturedFunds,
   });
-  const catalog = useQuery({ queryKey: ["funds"], queryFn: fetchFunds });
+  const catalog = useQuery(fundsQuery);
 
-  const terms = useMemo(
-    () => normalize(query).split(/\s+/).filter(Boolean),
-    [query],
-  );
+  const terms = useMemo(() => searchTerms(query), [query]);
   const searching = terms.length > 0;
 
   const matched = useMemo(() => {
     if (!searching) return featured.data ?? [];
-    return (catalog.data ?? []).filter((fund) => matches(fund, terms));
+    return (catalog.data ?? []).filter((fund) => matchesFund(fund, terms));
   }, [searching, terms, featured.data, catalog.data]);
 
   const sorted = useMemo(() => {

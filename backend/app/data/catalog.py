@@ -57,3 +57,4 @@ def get_total_returns(isins: list[str]) -> pl.DataFrame:
 def clear_cache() -> None:
     """Vacía la caché de cotizaciones (útil en tests o tras recargar datos)."""
     _cache.clear()
+    delta_reader.reset()

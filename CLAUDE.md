@@ -27,7 +27,8 @@ backend/app/
   data/metadata_db.py   Lectura del SQLite de metadatos (siembra sintética); conexiones que se cierran siempre
   data/metadata_sync.py Ruta local del SQLite; si FPB_METADATA_DB_PATH es gs://, copia local sincronizada
   data/synthetic.py     Generador de cotizaciones sintéticas (MBG por ISIN)
-  data/delta_reader.py  Lectura de la tabla Delta (local o GCS) + seeding local
+  data/delta_reader.py  Lectura de la tabla Delta (local o GCS) + seeding local. La `DeltaTable` queda
+                        abierta entre peticiones (refresco cada 5 min; con gs:// se abre al arrancar)
   data/featured.py      Fondos destacados por categoría (vista por defecto de Fondos disponibles)
   data/catalog.py       Fachada: metadatos (SQLite) + cotizaciones (Delta) con caché
   services/periods.py   Resolución de periodos y rentabilidad (CAGR / periodo)
@@ -40,6 +41,7 @@ backend/tests/          Tests con datos sintéticos deterministas
 frontend/src/
   api/client.ts         Cliente HTTP tipado
   components/           FundCombobox, PeriodSelector, ComparisonChart, PortfolioImport, pestañas
+  utils/fundSearch.ts   Búsqueda de fondos en cliente sobre `fundsQuery` (catálogo ya descargado)
   utils/timeAxis.ts     Ticks de calendario del eje X (d3-scale `scaleUtc`) y etiquetas en español
   App.tsx               Shell con 3 pestañas
 Dockerfile              Imagen única de Cloud Run: node (npm run build) + python/uv; FastAPI sirve
@@ -200,7 +202,8 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
         despliegue desde Actions OK (revisión 00003, tag = SHA); después `plan` = No changes.
         Imágenes con `--provenance=false` (si no, índice + attestation = 3 versiones por
         despliegue y la limpieza "conservar 2" no cuadra). Tutorial: `notas/terraform-y-github-actions.md`
-  - [ ] Posible mejora: cachear la `DeltaTable` (hoy cada `scan_delta` relee el log de GCS)
+  - [x] `DeltaTable` reutilizada y selectores de fondo con búsqueda en cliente (2026-12-12).
+        Desde España contra GCS, 2 carteras con fondos nuevos: de 15-19 s a 2,2-2,6 s
   - [ ] Manejo de errores en la UI y tests e2e
 
 ## Pendiente del usuario
