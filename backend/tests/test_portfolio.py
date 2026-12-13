@@ -61,3 +61,12 @@ def test_empty_portfolio_is_skipped():
         [_portfolio("Vacía", [])], Period.common
     )
     assert result.series == []
+
+
+def test_repeated_fund_adds_up_its_weights():
+    catalog.clear_cache()
+    repeated = _portfolio("Repetido", [(_SP500, 30.0), (_AXA, 40.0), (_SP500, 30.0)])
+    merged = _portfolio("Sumado", [(_SP500, 60.0), (_AXA, 40.0)])
+    a, b = build_portfolio_comparison([repeated, merged], Period.common).series
+    assert a.return_pct == b.return_pct
+    assert a.points == b.points

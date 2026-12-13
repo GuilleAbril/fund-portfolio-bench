@@ -85,16 +85,18 @@ def _simulate_portfolio(
     spec: PortfolioSpec, freq: RebalanceFrequency
 ) -> tuple[list[date], np.ndarray] | None:
     """Simula una cartera sobre todo su histórico. None si no hay datos."""
-    holdings = [h for h in spec.holdings if h.isin and h.weight > 0]
-    if not holdings:
+    # Un fondo repetido en la cartera cuenta como uno solo con la suma de sus pesos.
+    targets: dict[str, float] = {}
+    for h in spec.holdings:
+        if h.isin and h.weight > 0:
+            targets[h.isin] = targets.get(h.isin, 0.0) + h.weight
+    if not targets:
         return None
-    present, wide = _aligned_navs([h.isin for h in holdings])
+    present, wide = _aligned_navs(list(targets))
     if len(present) == 0 or wide.height < 2:
         return None
 
-    weights = np.array(
-        [h.weight for h in holdings if h.isin in present], dtype=float
-    )
+    weights = np.array([targets[isin] for isin in present], dtype=float)
     dates = wide["date"].to_list()
     navs = wide.select(present).to_numpy()
     return dates, _simulate(dates, navs, weights, freq)
