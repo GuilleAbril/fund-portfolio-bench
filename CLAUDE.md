@@ -41,7 +41,7 @@ backend/tests/          Tests con datos sintéticos deterministas
 frontend/src/
   api/client.ts         Cliente HTTP tipado
   components/           FundCombobox, PeriodSelector, ComparisonChart, PortfolioImport, pestañas
-  utils/fundSearch.ts   Búsqueda de fondos en cliente sobre `fundsQuery` (catálogo ya descargado)
+  utils/fundSearch.ts   Búsqueda de fondos en cliente (selectores y Fondos disponibles) sobre `fundsQuery`
   utils/timeAxis.ts     Ticks de calendario del eje X (d3-scale `scaleUtc`) y etiquetas en español
   App.tsx               Shell con 3 pestañas
 Dockerfile              Imagen única de Cloud Run: node (npm run build) + python/uv; FastAPI sirve
@@ -98,7 +98,8 @@ Es la **única** tabla del SQLite que usa la web, y la lee en modo `ro`
 columnas: por defecto 25 destacados (`GET /api/funds/featured`, round-robin
 entre las categorías de `featured.py`, saltando ISINs no cargados); al escribir
 en el buscador filtra en cliente todo el catálogo (`GET /api/funds`) por
-nombre/ISIN (sin tildes, todas las palabras) y ordena por columna. El backend y
+nombre/ISIN (`fundSearch.ts`: primero la frase seguida; si nadie la tiene, palabras
+sueltas) y ordena por columna. El backend y
 el frontend nunca escriben datos (excepción: la siembra sintética local). El
 SQLite puede traer otras tablas: el backend las ignora.
 

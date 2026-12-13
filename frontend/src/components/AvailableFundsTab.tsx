@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 
 import { fetchFeaturedFunds, fundsQuery } from "../api/client";
 import type { Fund } from "../types";
-import { matchesFund, searchTerms } from "../utils/fundSearch";
+import { suggestFunds } from "../utils/fundSearch";
 
 type SortKey = keyof Fund;
 type SortDir = "asc" | "desc";
@@ -39,13 +39,12 @@ export function AvailableFundsTab() {
   });
   const catalog = useQuery(fundsQuery);
 
-  const terms = useMemo(() => searchTerms(query), [query]);
-  const searching = terms.length > 0;
+  const searching = query.trim().length > 0;
 
   const matched = useMemo(() => {
     if (!searching) return featured.data ?? [];
-    return (catalog.data ?? []).filter((fund) => matchesFund(fund, terms));
-  }, [searching, terms, featured.data, catalog.data]);
+    return suggestFunds(catalog.data ?? [], query);
+  }, [searching, query, featured.data, catalog.data]);
 
   const sorted = useMemo(() => {
     if (!sort) return matched;

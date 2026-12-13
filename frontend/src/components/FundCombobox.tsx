@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 
 import { fundsQuery } from "../api/client";
 import type { Fund } from "../types";
-import { matchesFund, searchTerms } from "../utils/fundSearch";
+import { suggestFunds } from "../utils/fundSearch";
 
 interface Props {
   value: Fund | null;
@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Máximo de sugerencias en el desplegable. */
-const MAX_SUGGESTIONS = 20;
+const MAX_SUGGESTIONS = 100;
 
 const label = (fund: Fund) => `${fund.name} - ${fund.isin}`;
 
@@ -67,11 +67,7 @@ export function FundCombobox({ value, onChange, placeholder, hideClear }: Props)
   // Se busca en el catálogo ya descargado, sin llamar al backend.
   const suggestions = useMemo(() => {
     if (!open || (value && text === label(value))) return [];
-    const terms = searchTerms(text);
-    if (terms.length === 0) return [];
-    return (catalog.data ?? [])
-      .filter((fund) => matchesFund(fund, terms))
-      .slice(0, MAX_SUGGESTIONS);
+    return suggestFunds(catalog.data ?? [], text, MAX_SUGGESTIONS);
   }, [open, text, value, catalog.data]);
 
   function select(fund: Fund) {
