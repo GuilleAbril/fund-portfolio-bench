@@ -191,7 +191,7 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
   - [x] Primer despliegue (2026-12-06): https://fund-portfolio-bench-322287796757.us-east1.run.app
         (revisión 00001, build ~3 min). Lee Delta + SQLite de `gs://fund-portfolio-bench-data` sin
         errores. Desde España: ~0,17 s base, 1ª comparación ~1-3,7 s (lee del bucket), repetida ~0,2 s
-  - [x] Dominio propio (2026-12-06), funciona y es la URL que usa el usuario:
+  - [x] Dominio propio en Cloud Run (2026-12-06; desde el 2026-12-15 apunta a la versión solo frontend):
         https://fundportfoliobench.com y https://www.fundportfoliobench.com. Dominio y DNS en
         Cloudflare (todo *DNS only*: LaLiga bloquea sus IPs en España); `www` y raíz → un domain
         mapping de Cloud Run cada uno (`deploy.ps1 domain` o Terraform `domains`, DEPLOY.md §8).
@@ -205,6 +205,10 @@ leyenda del gráfico rotula siempre `CAGR / Rentabilidad periodo`.
         despliegue y la limpieza "conservar 2" no cuadra). Tutorial: `notas/terraform-y-github-actions.md`
   - [x] `DeltaTable` reutilizada y selectores de fondo con búsqueda en cliente (2026-12-12).
         Desde España contra GCS, 2 carteras con fondos nuevos: de 15-19 s a 2,2-2,6 s
+  - [x] Dominio a la versión solo frontend (decisión del usuario, 2026-12-14; DNS cambiado el
+        2026-12-15): `fundportfoliobench.com` y `www` los sirve Firebase. Cloud Run y sus domain
+        mappings **siguen encendidos** para poder volver (DEPLOY.md §8, *A qué web apunta*); esta web
+        sigue en la URL run.app. No apagar sin pedirlo
   - [ ] Manejo de errores en la UI y tests e2e
 
 ## Pendiente del usuario

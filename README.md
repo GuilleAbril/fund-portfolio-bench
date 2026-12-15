@@ -231,8 +231,9 @@ DEPLOY.md                 Despliegue en Google Cloud
 ## 7. Despliegue
 
 En Google Cloud Run, como un único servicio (API + web) que lee los datos de un
-bucket de Cloud Storage, publicado en <https://www.fundportfoliobench.com>
-(dominio en Cloudflare + *domain mapping* de Cloud Run).
+bucket de Cloud Storage. El dominio <https://fundportfoliobench.com> puede apuntar a
+esta web o a la versión solo frontend (desde el 2026-12-15, a esta última):
+[DEPLOY.md §8](DEPLOY.md).
 
 - **Infraestructura**: Terraform en [infra/](infra/), ejecutado en local.
 - **Código**: cada push a `main` pasa los tests y se despliega con GitHub

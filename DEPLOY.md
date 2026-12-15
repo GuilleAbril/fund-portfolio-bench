@@ -7,7 +7,7 @@ Los datos (tabla Delta + SQLite, ver *Modelo de datos* en el
 con una cuenta de servicio que solo puede leer ese bucket.
 
 ```
-navegador (https://www.fundportfoliobench.com, §8)
+navegador (URL run.app, o el dominio propio si apunta aquí: §8)
    ▼
 Cloud Run  fund-portfolio-bench  (escala a 0, máx. 2 instancias)
                  │  lee (cuenta de servicio fpb-web, solo lectura)
@@ -304,7 +304,30 @@ recrear el servicio, el repositorio de imágenes y los domain mappings.
 Fuera de EE. UU. el almacenamiento ya no entra en la capa gratuita (con ~170 MB
 son céntimos al mes). Hay que revisar los registros DNS (§8).
 
-## 8. Dominio propio: `www.fundportfoliobench.com`
+## 8. Dominio propio: `fundportfoliobench.com`
+
+### A qué web apunta
+
+El dominio puede apuntar a esta web o a la versión
+[solo frontend](https://github.com/GuilleAbril/fund-portfolio-bench-front) (Firebase Hosting).
+Las dos están preparadas para responder: **solo se cambia el DNS en Cloudflare**, sin desplegar
+nada. **Desde el 2026-12-15 apunta a la versión solo frontend.** Todos los registros, en *DNS only*
+(nube gris):
+
+| Nombre | Solo frontend (Firebase) | Esta web (Cloud Run) |
+| --- | --- | --- |
+| `@` | A `199.36.158.100`, y ningún AAAA | A `216.239.32.21`, `216.239.34.21`, `216.239.36.21`, `216.239.38.21` |
+| `@` | — | AAAA `2001:4860:4802:32::15`, `…:34::15`, `…:36::15`, `…:38::15` |
+| `www` | CNAME `fund-portfolio-bench-web.web.app` | CNAME `ghs.googlehosted.com` |
+
+- Los registros TXT (`google-site-verification`, `hosting-site`, `_acme-challenge`) no se tocan.
+- El cambio se nota en unos minutos (TTL de 5 min).
+- **Para poder volver a Cloud Run**, conservar el servicio y los dos *domain mappings*. Su
+  certificado caduca el 2027-03-06 y Google solo lo renueva si el dominio apunta aquí: después de
+  esa fecha, al volver habrá un rato sin HTTPS mientras emite otro.
+- Para saber cuál responde: `/health` devuelve `{"status":"ok"}` en Cloud Run y 404 en Firebase.
+
+### Montaje en Cloud Run
 
 ```
 www.fundportfoliobench.com   DNS en Cloudflare: CNAME www → ghs.googlehosted.com
@@ -335,7 +358,7 @@ Cloud Run domain mapping (certificado HTTPS de Google) ──► servicio fund-p
   ([lista](https://cloud.google.com/run/docs/mapping-custom-domains)). Si da
   problemas, la alternativa es Firebase Hosting con rewrite a Cloud Run.
 
-Comprobar:
+Comprobar, con el dominio apuntando aquí:
 
 ```powershell
 curl.exe -s https://www.fundportfoliobench.com/health   # {"status":"ok"}
